@@ -198,6 +198,14 @@ with t5:
             st.dataframe(pd.DataFrame(audit["eval_fico"]),hide_index=True)
             st.dataframe(pd.DataFrame(audit["eval_missing"]),hide_index=True)
             st.caption(audit["missing_definition"])
+            if "tc02_category_contrast" in audit:
+                st.markdown("#### Đối chứng TC02 — giữ nguyên biến định lượng")
+                st.dataframe(pd.DataFrame(audit["tc02_category_contrast"]),hide_index=True)
+                st.caption("Thay toàn bộ 9 mã phân loại bằng mã của một hồ sơ lịch sử đầy đủ để kiểm tra độ nhạy, không phải đề xuất tự điền hồ sơ thật.")
+            if "tc02_xgb_leaf_sweep" in audit:
+                st.markdown("#### Kiểm tra nút cuối XGBoost khi FICO thay đổi")
+                st.dataframe(pd.DataFrame(audit["tc02_xgb_leaf_sweep"]),hide_index=True)
+                st.caption("Số cây đổi nút cuối so với mức FICO trước đó; 0 nghĩa là giữ nguyên nút cuối ở các mức đã thử.")
             for k,c in audit["calibration"].items():
                 st.markdown("#### "+names[k]+" — biểu đồ độ tin cậy")
                 st.write({x:c[x] for x in ["n","base_rate","mean_score","brier","log_loss","ece_quantile","ece_coverage"]})

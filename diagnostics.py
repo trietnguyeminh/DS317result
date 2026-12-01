@@ -60,7 +60,7 @@ def explain_profile(bundles, predict_saved, frame, numeric, categorical):
                             "fitted_fill":scalar(transformer.statistics_[i]),
                             "missing_marker":str(transformer.missing_values),
                             "strategy":str(transformer.strategy),
-                            "changed": str(scalar(raw.iloc[0,i])) != str(scalar(arr[0,i])),
+                            "changed": scalar(raw.iloc[0,i]) != scalar(arr[0,i]),
                         })
                     found = True
                     break
@@ -128,6 +128,39 @@ def sweep(frame,predict_saved,feature,grid):
         records.append({"value":value,"lr":float(predict_saved("lr",X)[0]),
                         "xgb":float(predict_saved("xgb",X)[0])})
     return records
+
+def categorical_contrast(frame, reference, predict_saved, categorical):
+    """Same numeric values; insert observed categories as a controlled contrast.
+    Not a recommendation to fill real applications with somebody else's data.
+    """
+    check(len(frame)==len(reference)==1,"Contrast requires one row each")
+    check(not reference[list(categorical)].isna().any(axis=None),"Reference must have all categories")
+    filled=frame.copy()
+    for c in categorical:
+        filled[c]=reference[c].iloc[0]
+    out=[]
+    for name in ("lr","xgb"):
+        a=float(predict_saved(name,frame)[0])
+        b=float(predict_saved(name,filled)[0])
+        out.append({"model":name,"original_score":a,"reference_categories_score":b,"difference":b-a})
+    return out
+
+def leaf_sweep(bundle, frame, grid):
+    """Check whether native XGB traverses different leaves for the tested FICO values."""
+    import xgboost as xgb
+    pre=bundle["preprocessor"]; model=bundle["model"]; booster=model.get_booster()
+    best=getattr(model,"best_iteration",None)
+    iteration_range=(0,int(best)+1) if best is not None else (0,0)
+    last=None; out=[]
+    for fico in grid:
+        X=frame[list(pre.feature_names_in_)].copy()
+        X["credit_score"]=fico
+        d=xgb.DMatrix(pre.transform(X),missing=getattr(model,"missing",np.nan),feature_names=booster.feature_names)
+        leaves=np.asarray(booster.predict(d,pred_leaf=True,iteration_range=iteration_range)).reshape(-1)
+        out.append({"fico":fico,"n_trees":int(len(leaves)),
+                    "changed_leaves_vs_previous":None if last is None else int(np.count_nonzero(leaves!=last))})
+        last=leaves
+    return out
 
 def synthetic_cases(predict, numeric, categorical):
     base=baseline_values(numeric,categorical)
