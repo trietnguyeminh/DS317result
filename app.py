@@ -1,5 +1,6 @@
 """Local-only DS317 research demonstration."""
 import os
+import hashlib
 import json
 import numpy as np
 from pathlib import Path
@@ -7,6 +8,7 @@ import pandas as pd
 import streamlit as st
 from stage_b import load_system, NUMERIC, CATEGORICAL, LABELS, RUN_ID, GOLD_HASHES, PILOT_HASHES
 from diagnostics import baseline_values, synthetic_cases
+from product_controls import read_audit, quality_check, label_category, batch_predict
 
 ROOT = Path(__file__).resolve().parent
 GOLD_DIR = Path(os.getenv("GOLD_DIR", str(ROOT / "output/research")))
@@ -36,21 +38,54 @@ except Exception as exc:
 
 st.sidebar.success("Kiểm chứng khởi động đạt")
 names = {"lr": "Logistic Regression", "xgb": "XGBoost"}
+audit_path=Path(os.getenv("DIAGNOSTICS_REPORT",str(ROOT/"output/diagnostics/stage_b_diagnostics.json")))
+audit=None
+audit_error=None
+try:
+    audit=read_audit(audit_path,RUN_ID,GOLD_HASHES,PILOT_HASHES,NUMERIC,CATEGORICAL)
+except Exception as exc:
+    audit_error=str(exc)
+if audit is None:
+    st.sidebar.warning("Thiếu NB13 hợp lệ: dự đoán thông thường bị khóa.")
+else:
+    st.sidebar.success("Đã đọc thống kê NB13")
+st.sidebar.markdown("### Ngưỡng phân loại minh họa")
+wide=st.sidebar.checkbox("Mở toàn khoảng 0–100%",key="wide_threshold")
+if wide:
+    threshold_pct=st.sidebar.slider("Ngưỡng (%)",0.0,100.0,0.1,0.01,key="threshold_wide")
+else:
+    threshold_pct=st.sidebar.slider("Ngưỡng (%)",0.0,5.0,0.1,0.005,key="threshold_fine",format="%.3f%%")
+threshold=threshold_pct/100
+st.sidebar.caption("Dùng cùng ngưỡng cho hai mô hình để minh họa. Chưa chọn ngưỡng nghiệp vụ; năm 2019 chỉ dùng mô tả.")
 
-def show_scores(scores):
+def show_scores(scores, show_label=False):
     cols = st.columns(2)
     for col, (key, name) in zip(cols, names.items()):
         col.metric(name, f"{100*scores[key]:.6f}%")
+        if show_label:
+            col.write("Nhãn theo ngưỡng: "+str(int(scores[key]>=threshold)))
     st.bar_chart(pd.DataFrame({"Điểm xác suất (%)": {names[k]: 100*v for k,v in scores.items()}}))
     st.caption("Điểm mô hình gốc; chưa xác nhận hiệu chuẩn trên hồ sơ này. Không phải kết luận cấp tín dụng.")
     if abs(scores["lr"]-scores["xgb"]) >= .20:
         st.warning("Hai mô hình chênh ít nhất 20 điểm phần trăm. Đây là ngưỡng cảnh báo minh họa, không phải ngưỡng nghiệp vụ. Xem Phân tích mô hình.")
 
-t1,t2,t3,t4,t5 = st.tabs(["Dự đoán hồ sơ", "Ví dụ thực tế", "Hiệu quả mô hình", "Nghiệm thu", "Phân tích mô hình"])
+t1,t2,t3,t4,t5,t6 = st.tabs(["Dự đoán hồ sơ", "Ví dụ thực tế", "Hiệu quả mô hình", "Nghiệm thu", "Phân tích mô hình", "Kiểm thử CSV"])
 with t1:
     st.subheader("Nhập hồ sơ giả định")
-    st.caption("Bỏ trống trường không biết để sử dụng bộ điền thiếu gốc; các giá trị mặc định chỉ là minh họa.")
+    mode=st.radio("Chế độ",["Thông thường","Thí nghiệm"],horizontal=True,key="loan_mode")
+    experimental=mode=="Thí nghiệm"
+    if experimental:
+        st.warning("Chỉ phục vụ kiểm tra độ nhạy. Điểm đầu ra không được coi là xác suất đáng tin cậy hoặc nhãn nghiệp vụ.")
+    else:
+        st.caption("Cần đủ 18 trường và không nằm ngoài miền đã quan sát. Đây là kiểm soát bảo thủ cho demo, không phải quy tắc xét duyệt khoản vay.")
     defaults = dict(zip(NUMERIC, ["200000","360","4.5","80","80","35","0","1","720"]))
+    preset=dict(zip(CATEGORICAL,["N","C","SF","MD","P","N","N","N","multiple"]))
+    if st.button("Nạp hồ sơ mẫu TC16",key="preset16"):
+        for k,v in defaults.items():
+            st.session_state[k]=v
+        for k,v in preset.items():
+            st.session_state[k]=v if v in system["allowed"][k] else ""
+        st.session_state.pop("manual_result",None)
     with st.form("loan"):
         values = {}
         st.markdown("#### Đặc trưng định lượng")
@@ -63,26 +98,66 @@ with t1:
         for i, name in enumerate(CATEGORICAL):
             with cols[i%3]:
                 values[name] = st.selectbox(LABELS[name], [""]+system["allowed"][name],
-                    format_func=lambda v: v or "Không biết / thiếu", key=name)
-        submit = st.form_submit_button("Dự đoán rủi ro", type="primary", use_container_width=True)
+                    format_func=lambda v,k=name: label_category(k,v), key=name)
+        submit = st.form_submit_button("Kiểm tra và dự đoán", type="primary", use_container_width=True)
     if submit:
+        st.session_state.pop("manual_result",None)
+        st.session_state.pop("diagnostic_values",None)
+        st.session_state.pop("explanation",None)
+        st.session_state.pop("curve",None)
         try:
-            scores, missing = system["predict"](values)
-            st.session_state.pop("explanation",None)
-            st.session_state.pop("curve",None)
-            st.session_state["diagnostic_values"] = dict(values)
-            show_scores(scores)
-            if missing:
-                st.warning(f"{missing}/18 trường thiếu. Bộ tiền xử lý gốc sẽ xử lý; không coi hồ sơ này là đầy đủ. Xem giá trị sau điền tại Phân tích mô hình.")
+            frame=system["validate"](values)
+            quality=quality_check(frame,audit,NUMERIC,CATEGORICAL)
+            result={"mode":mode,"quality":quality,"values":dict(values)}
+            if quality["allowed"] or experimental:
+                result["scores"],_=system["predict"](values)
+                st.session_state["diagnostic_values"]=dict(values)
+            st.session_state["manual_result"]=result
         except Exception as exc:
             st.error(str(exc))
+    result=st.session_state.get("manual_result")
+    if result and result["mode"]==mode:
+        quality=result["quality"]
+        st.caption("Kết quả của hồ sơ đã gửi gần nhất. Thay đổi thông tin cần gửi lại biểu mẫu.")
+        st.metric("Thông tin được cung cấp",f"{18-quality['missing']}/18")
+        for message in quality["blockers"]:
+            st.warning(message)
+        for message in quality["warnings"]:
+            st.info(message)
+        if "scores" in result:
+            if experimental:
+                st.warning("Kết quả thí nghiệm; không gán nhãn theo ngưỡng.")
+            else:
+                st.success("Qua kiểm soát dữ liệu đơn biến và tính đầy đủ; không bảo đảm xác suất đã hiệu chuẩn.")
+            show_scores(result["scores"],show_label=not experimental)
+            if st.button("Xem lý do dự đoán",key="manual_explain"):
+                try:
+                    d=system["diagnose"](values=result["values"])
+                    st.session_state["manual_explanation"]=(result["values"],d)
+                except Exception as exc:
+                    st.session_state.pop("manual_explanation",None)
+                    st.error(str(exc))
+            saved=st.session_state.get("manual_explanation")
+            if saved and saved[0]==result["values"]:
+                for key,v in saved[1].items():
+                    st.markdown("#### "+names[key]+" — đóng góp từng biến")
+                    table=pd.DataFrame(v["grouped"])
+                    table["abs"]=table.contribution.abs()
+                    table=table.sort_values("abs",ascending=False).drop(columns="abs")
+                    table["feature"]=table.feature.map(lambda x:LABELS.get(x,x))
+                    st.bar_chart(table.set_index("feature")["contribution"])
+                    st.caption("Đơn vị log-odds; không phải tác động nhân quả.")
+        else:
+            st.error("Không dự đoán ở chế độ thông thường. Bổ sung thông tin hoặc chuyển sang Thí nghiệm và gửi lại.")
+        with st.expander("Đối chiếu miền huấn luyện NB13"):
+            st.dataframe(pd.DataFrame(quality["numeric_detail"]),hide_index=True)
 with t2:
     examples = system["examples"]
     selected = st.selectbox("Hồ sơ đánh giá năm 2019", range(len(examples)),
                             format_func=lambda i: examples[i]["title"])
     e = examples[selected]
     st.dataframe(e["features"].rename(columns=LABELS).T.rename(columns={0:"Giá trị"}))
-    show_scores(e["scores"])
+    show_scores(e["scores"],show_label=True)
     st.info("Nhãn thực tế: "+("có sự kiện" if e["label"] else "không có sự kiện theo định nghĩa"))
     st.dataframe(pd.DataFrame([{"Mô hình": names[k], "Dự đoán mới": v,
         "Dự đoán đã lưu": e["saved"][k], "Sai số": abs(v-e["saved"][k])}
@@ -97,6 +172,25 @@ with t3:
     st.bar_chart(metrics.set_index("Mô hình")["Capture@5% (%)"])
     st.caption("Kết quả lịch sử từ báo cáo Pilot, không phải tính lại AP/AUC trong ứng dụng.")
     st.markdown("AP đánh giá khả năng ưu tiên các khoản có sự kiện; ROC-AUC đánh giá khả năng phân biệt; Capture@5% đo tỷ lệ sự kiện bắt được trong 5% hồ sơ đứng đầu theo quý.")
+    st.divider()
+    st.subheader("Đánh giá theo ngưỡng — dữ liệu năm 2019")
+    st.caption("Nhãn dự đoán = 1 nếu điểm ≥ ngưỡng. Dùng toàn bộ dự đoán đã lưu; không chọn ngưỡng tối ưu trên tập đánh giá.")
+    threshold_results=system["threshold_metrics"](threshold)
+    st.write(f"Ngưỡng hiện tại: {threshold_pct:.3f}%")
+    for k,v in threshold_results.items():
+        st.markdown("#### "+names[k])
+        st.dataframe(pd.DataFrame([[v["tn"],v["fp"]],[v["fn"],v["tp"]]],
+                     index=["Thực tế 0","Thực tế 1"],columns=["Dự đoán 0","Dự đoán 1"]))
+        cols=st.columns(4)
+        for col,key,label in zip(cols,["precision","recall","f1","flagged_rate"],["Precision","Recall","F1","Tỷ lệ gắn cờ"]):
+            value=v[key]
+            col.metric(label,"Không xác định" if value is None else f"{value:.2%}")
+        st.caption("Số hồ sơ: "+str(v["n"])+" · TP="+str(v["tp"])+" · FP="+str(v["fp"])+" · TN="+str(v["tn"])+" · FN="+str(v["fn"]))
+    st.markdown("#### Minh họa chi phí sai phân loại")
+    st.caption("Chi phí giả định theo đơn vị quy ước, không phải tổn thất tài chính thực tế.")
+    fn_cost=st.number_input("Chi phí bỏ sót một sự kiện (FN)",min_value=0.0,value=10.0,step=1.0)
+    fp_cost=st.number_input("Chi phí cảnh báo nhầm (FP)",min_value=0.0,value=1.0,step=1.0)
+    st.dataframe(pd.DataFrame([{"Mô hình":names[k],"Chi phí giả định":v["fn"]*fn_cost+v["fp"]*fp_cost} for k,v in threshold_results.items()]),hide_index=True)
 with t4:
     report = system["report"]
     a,b,c = st.columns(3)
@@ -107,6 +201,7 @@ with t4:
     st.write("Kiểm tra đầu vào:", report["input_validation_tests"])
     st.write("Số lượt đối chiếu ví dụ:", report["example_replays"])
     st.success("STAGE B RE-PREDICTION PASS")
+    st.caption("45/45 ca chức năng đã đạt ở phiên bản trước theo nhật ký người kiểm thử. Phiên bản giao diện mới cần nghiệm thu riêng.")
     with st.expander("Báo cáo khởi động"):
         st.json(report)
     st.download_button("Tải báo cáo tổng hợp", data=__import__("json").dumps(report,indent=2),
@@ -219,4 +314,32 @@ with t5:
             st.warning("Chỉ đánh giá độ tin cậy trên dự đoán gốc 2019; không fit bộ hiệu chuẩn trên tập này. Các nhóm dưới 30 mẫu không hiển thị tỷ lệ sự kiện.")
         except Exception as exc:
             st.error(f"Báo cáo chẩn đoán chưa hợp lệ: {exc}")
+with t6:
+    st.subheader("Kiểm tra và dự đoán hàng loạt")
+    st.caption("CSV giả định tối đa 200 hồ sơ, đủ tên 18 cột. Không sử dụng hồ sơ cá nhân thật; xử lý cục bộ, không tự lưu dữ liệu.")
+    batch_mode=st.radio("Chế độ CSV",["Thông thường","Thí nghiệm"],horizontal=True,key="batch_mode")
+    if batch_mode=="Thí nghiệm":
+        st.warning("Chỉ kiểm tra hành vi mô hình; hồ sơ ngoài miền vẫn có thể trả điểm thí nghiệm.")
+    sample={**dict(zip(NUMERIC,[200000,360,4.5,80,80,35,0,1,720])),
+            **dict(zip(CATEGORICAL,["N","C","SF","MD","P","N","N","N","multiple"]))}
+    st.download_button("Tải CSV mẫu TC16",pd.DataFrame([sample]).to_csv(index=False),
+                       file_name="stage_b_input_template.csv",mime="text/csv")
+    uploaded=st.file_uploader("Chọn tệp CSV kiểm thử",type=["csv"],key="batch_csv")
+    if uploaded is not None and st.button("Chạy CSV",key="run_batch"):
+        st.session_state.pop("batch_result",None)
+        try:
+            if uploaded.size>2_000_000:
+                raise ValueError("Tệp vượt 2 MB.")
+            data=pd.read_csv(uploaded,dtype=str,keep_default_na=False,nrows=201)
+            result=batch_predict(data,system,audit,NUMERIC,CATEGORICAL,experimental=batch_mode=="Thí nghiệm")
+            st.session_state["batch_result"]=(batch_mode,hashlib.sha256(uploaded.getvalue()).hexdigest(),result)
+        except Exception as exc:
+            st.error(str(exc))
+    saved=st.session_state.get("batch_result")
+    if uploaded is not None and saved and saved[:2]==(batch_mode,hashlib.sha256(uploaded.getvalue()).hexdigest()):
+        result=saved[2]
+        st.dataframe(result,hide_index=True)
+        st.write(result.status.value_counts().to_dict())
+        st.download_button("Tải kết quả CSV",result.to_csv(index=False),file_name="stage_b_batch_results.csv",mime="text/csv")
+        st.caption("LR/XGB trong CSV dùng thang 0–1. INVALID = sai dữ liệu; BLOCKED = không qua chính sách; EXPERIMENT = điểm thí nghiệm; PREDICT = qua kiểm soát.")
 st.caption("Không huấn luyện lại · Không đánh giá 2024 · Không lưu hồ sơ nhập mới ra đĩa.")

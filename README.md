@@ -101,3 +101,24 @@ TC02 do người kiểm thử báo cáo: FICO 550, chín trường phân loại 
 - Phân tích độ nhạy: thay đổi một đặc trưng trên hồ sơ cố định; LTV có thể kéo CLTV lên để hợp lệ. Không suy diễn nhân quả. Cảnh báo bất đồng 20 điểm phần trăm là lựa chọn hiển thị minh họa, không phải ngưỡng cấp tín dụng.
 - Hiệu chuẩn: biểu đồ độ tin cậy, Brier, log loss, ECE theo nhóm phân vị. Chỉ phân tích dự đoán đã lưu trên 2019; không tối ưu trên tập đánh giá. Nếu cần hiệu chuẩn lại, đề xuất quy trình riêng với tập hiệu chuẩn trước 2019 không trùng huấn luyện/đánh giá, nhóm duyệt trước; giữ nguyên holdout 2024.
 - Tài liệu môn học ZIP chưa đọc được trong phiên làm việc, chưa xác nhận nội dung theo từng bài. Các chức năng mới chưa chạy đầu cuối với dữ liệu thật; cần NB13 và kiểm thử Windows. Không đưa đầu ra hồ sơ, model, dữ liệu riêng hoặc báo cáo cục bộ lên repo nếu chưa rà soát.
+
+## Hoàn thiện ứng dụng — kiểm soát hồ sơ và ngưỡng
+
+- Chế độ **Thông thường**: kiểm tra đủ 18 trường, mã không rõ, miền min/max từ NB13, nhóm FICO có hỗ trợ thấp (dưới 30 mẫu hoặc dưới 0,1% tập huấn luyện). Cảnh báo phân vị 1–99% và IQR 1,5. Các ngưỡng hỗ trợ là quy tắc minh họa bảo thủ do dự án chọn, không phải tiêu chí cấp tín dụng hay bộ phát hiện ngoài phân bố đa biến.
+- Chế độ **Thí nghiệm**: vẫn dùng bộ điền thiếu và mô hình gốc để tái hiện TC02/độ nhạy; không gán nhãn nghiệp vụ. Dữ liệu sai kiểu, miền hợp lệ hoặc quan hệ CLTV/LTV vẫn bị từ chối.
+- Nếu thiếu báo cáo NB13 hợp lệ, chế độ thông thường bị khóa; dữ liệu và mô hình gốc vẫn có thể chạy ở chế độ thí nghiệm. Không thay đổi `system["predict"]` nên bộ 45 ca cũ vẫn kiểm tra cùng hành vi gốc.
+- Thanh trượt ngưỡng và ma trận nhầm lẫn, Precision, Recall, F1, tỷ lệ gắn cờ được tính từ 933.708 điểm đã lưu năm 2019, so sánh bằng >= và giữ các điểm đồng hạng. Không lựa chọn ngưỡng tối ưu hay hiệu chuẩn lại trên 2019. Chi phí FN/FP là giả định minh họa.
+- CSV tối đa 200 dòng, đủ 18 tên cột, trả trạng thái INVALID/BLOCKED/PREDICT/EXPERIMENT; không ghi hồ sơ vào đĩa. Điểm CSV trên thang 0–1. Không công khai ứng dụng có dữ liệu thực.
+- 45/45 ca kiểm thử tự động phiên bản cũ đã được người dùng báo cáo PASS; đây không phải nghiệm thu giao diện phiên bản mới. Mã và kiểm thử mới chưa chạy với mô hình thật trong lần cập nhật này.
+
+Sau khi đặt báo cáo NB13 vào output/diagnostics/stage_b_diagnostics.json, chạy trên Git Bash:
+```bash
+git pull --ff-only
+source .venv-demo/Scripts/activate
+python -m py_compile app.py stage_b.py diagnostics.py product_controls.py verify_product.py
+python -m unittest test_product_controls -v
+python verify_product.py
+python run_app_testcases.py
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+Lệnh run_app_testcases.py chỉ dùng nếu đã giải nén bộ 45 ca vào máy. Kiểm tra TC16 chuẩn, TC02/TC18 bị chặn trong chế độ thường nhưng tái tạo đúng ở chế độ thí nghiệm, thay đổi ngưỡng, xem ma trận, nhập CSV và tải kết quả. Không thay đổi mô hình, không truy cập tập 2024. Hiệu chuẩn lại chỉ xem xét với tập hiệu chuẩn thời gian độc lập được nhóm phê duyệt.

@@ -999,5 +999,13 @@ def load_system(gold_dir, pilot_dir, portable_dir=None):
         X = validate_input(values) if frame is None else frame[FEATURES].copy()
         grid = {"credit_score":FICO_GRID,"dti":DTI_GRID,"ltv":LTV_GRID}[feature]
         return sweep(X,predict_saved,feature,grid)
+    # Descriptive metrics use the pinned 2019 predictions already validated above.
+    from product_controls import ThresholdIndex
+    threshold_indexes={name:ThresholdIndex(predictions[name]["label_12m"].to_numpy(),
+                                          predictions[name]["score"].to_numpy(dtype=float))
+                       for name in MODELS}
+    def threshold_metrics(threshold):
+        return {name:index.evaluate(threshold) for name,index in threshold_indexes.items()}
     return {"predict": predict_custom, "allowed": allowed_categories, "examples": examples,
-            "report": report,"diagnose":diagnose,"sensitivity":sensitivity}
+            "report": report,"diagnose":diagnose,"sensitivity":sensitivity,
+            "validate":validate_input,"threshold_metrics":threshold_metrics}
