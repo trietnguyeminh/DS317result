@@ -117,14 +117,14 @@ with t1:
             st.error(str(exc))
     result=st.session_state.get("manual_result")
     if result and result["mode"]==mode:
-        quality=result["quality"]
+        quality=quality_check(system["validate"](result["values"]),audit,NUMERIC,CATEGORICAL)
         st.caption("Kết quả của hồ sơ đã gửi gần nhất. Thay đổi thông tin cần gửi lại biểu mẫu.")
         st.metric("Thông tin được cung cấp",f"{18-quality['missing']}/18")
         for message in quality["blockers"]:
             st.warning(message)
         for message in quality["warnings"]:
             st.info(message)
-        if "scores" in result:
+        if "scores" in result and (experimental or quality["allowed"]):
             if experimental:
                 st.warning("Kết quả thí nghiệm; không gán nhãn theo ngưỡng.")
             else:
@@ -148,7 +148,7 @@ with t1:
                     st.bar_chart(table.set_index("feature")["contribution"])
                     st.caption("Đơn vị log-odds; không phải tác động nhân quả.")
         else:
-            st.error("Không dự đoán ở chế độ thông thường. Bổ sung thông tin hoặc chuyển sang Thí nghiệm và gửi lại.")
+            st.error("Chưa có điểm dự đoán được phép hiển thị. Kiểm tra thông tin và gửi lại biểu mẫu, hoặc dùng chế độ Thí nghiệm.")
         with st.expander("Đối chiếu miền huấn luyện NB13"):
             st.dataframe(pd.DataFrame(quality["numeric_detail"]),hide_index=True)
 with t2:
@@ -273,17 +273,11 @@ with t5:
         st.caption("PASS ở hồ sơ hợp lệ chỉ xác nhận dự đoán trong miền hợp lệ; không khẳng định điểm rủi ro đúng.")
     st.divider()
     st.subheader("Phân bố dữ liệu và hiệu chuẩn")
-    audit_path=Path(os.getenv("DIAGNOSTICS_REPORT",str(ROOT/"output/diagnostics/stage_b_diagnostics.json")))
-    if not audit_path.is_file():
-        st.info("Chạy NB13 trên Kaggle, tải stage_b_diagnostics.json vào output/diagnostics/. Chưa có dữ liệu để kết luận ngoài phân bố hoặc hiệu chuẩn.")
+    if audit is None:
+        st.info("Chạy NB13 trên Kaggle, tải stage_b_diagnostics.json vào output/diagnostics/.")
+        st.caption("Chưa dùng được báo cáo NB13: "+str(audit_error))
     else:
         try:
-            audit=json.loads(audit_path.read_text(encoding="utf-8"))
-            if not (audit["schema"]=="ds317-stage-b-diagnostics-v1" and audit["run_id"]==RUN_ID
-                    and audit["train_n"]==2688363 and audit["eval_n"]==933708 and audit["eval_positive"]==24100
-                    and audit["gold_hashes"]==GOLD_HASHES and audit["pilot_hashes"]==PILOT_HASHES
-                    and audit["retrained"] is False and audit["holdout_2024_evaluated"] is False):
-                raise ValueError("Báo cáo không đúng phạm vi Pilot Stage B")
             st.caption("Báo cáo tổng hợp cục bộ từ NB13; kiểm tra nguồn gốc khai báo, không thay thế việc nghiệm thu notebook.")
             st.dataframe(pd.DataFrame(audit["numeric_train"]),hide_index=True)
             st.dataframe(pd.DataFrame(audit["categorical_train"]),hide_index=True)
@@ -336,7 +330,7 @@ with t6:
         except Exception as exc:
             st.error(str(exc))
     saved=st.session_state.get("batch_result")
-    if uploaded is not None and saved and saved[:2]==(batch_mode,hashlib.sha256(uploaded.getvalue()).hexdigest()):
+    if uploaded is not None and saved and saved[:2]==(batch_mode,hashlib.sha256(uploaded.getvalue()).hexdigest()) and (batch_mode=="Thí nghiệm" or audit is not None):
         result=saved[2]
         st.dataframe(result,hide_index=True)
         st.write(result.status.value_counts().to_dict())
