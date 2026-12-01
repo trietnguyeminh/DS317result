@@ -15,3 +15,7 @@ __pycache__/
 .kaggle/
 kaggle.json
 .streamlit/secrets.toml
+
+*.ubj
+portable_xgb/
+portable_manifest.json

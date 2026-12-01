@@ -153,10 +153,52 @@ def verified_files(root, expected):
     return found
 
 
-def load_system(gold_dir, pilot_dir):
+def load_portable_xgb(directory):
+    """Load only an export personally generated from the verified NB11 on Linux.
+
+    The manifest checks transfer integrity, not authenticity of an untrusted export.
+    Original input hashes and independent replay remain mandatory.
+    """
+    from xgboost import XGBClassifier
+
+    directory = Path(directory)
+    path = directory / "portable_manifest.json"
+    require(path.is_file(), f"Missing portable manifest: {path}")
+    m = json.loads(path.read_text(encoding="utf-8"))
+    require(
+        m.get("format") == "ds317-stage-b-xgb-ubj-v1"
+        and m.get("run_id") == RUN_ID
+        and m.get("source_sha256") == PILOT_HASHES["stage_b_xgb.pkl"]
+        and m.get("source_manifest_sha256") == PILOT_HASHES["run_manifest.json"]
+        and m.get("export_replay", {}).get("matched") == N_SAMPLE
+        and m.get("export_replay", {}).get("sampled") == N_SAMPLE
+        and m.get("export_replay", {}).get("atol") == ATOL
+        and m.get("export_replay", {}).get("seed") == SEED
+        and m.get("export_replay", {}).get("max_abs_diff", float("inf")) <= ATOL,
+        "Portable XGB manifest does not match the original verified run"
+    )
+    expected_names = {"stage_b_xgb.ubj", "stage_b_xgb_preprocessor.pkl"}
+    hashes = m.get("files", {})
+    require(set(hashes) == expected_names, "Wrong portable files")
+    for filename in expected_names:
+        candidate = directory / filename
+        require(candidate.is_file() and sha256(candidate) == hashes[filename],
+                f"Portable checksum mismatch: {filename}")
+    model = XGBClassifier()
+    model.load_model(str(directory / "stage_b_xgb.ubj"))
+    # As with the original pickle, only load an export made by the user/team.
+    # A self-generated checksum is not a signature.
+    with (directory / "stage_b_xgb_preprocessor.pkl").open("rb") as f:
+        preprocessor = pickle.load(f)
+    return {"model": model, "preprocessor": preprocessor}
+
+
+def load_system(gold_dir, pilot_dir, portable_dir=None):
     """Reverify trusted artifacts and replay 512 predictions per model before serving."""
     gold = verified_files(gold_dir, GOLD_HASHES)
     pilot = verified_files(pilot_dir, PILOT_HASHES)
+    portable_dir = Path(portable_dir) if portable_dir is not None else Path(pilot_dir) / "portable_xgb"
+    portable_used = False
 
 
     original_versions = {
@@ -278,8 +320,13 @@ def load_system(gold_dir, pilot_dir):
                     "Model integrity failure"
                 )
 
-                with open(model_path, "rb") as f:
-                    bundle = pickle.load(f)
+                if name == "xgb" and portable_dir.exists():
+                    bundle = load_portable_xgb(portable_dir)
+                    portable_used = True
+                    print("XGB LOAD FORMAT: UBJSON (portable)")
+                else:
+                    with open(model_path, "rb") as f:
+                        bundle = pickle.load(f)
 
             load_warnings[name] = [
                 str(w.message)
@@ -295,7 +342,9 @@ def load_system(gold_dir, pilot_dir):
 
             raise RuntimeError(
                 f"Cannot reload original Stage B {name}. "
-                "Check Python/scikit-learn compatibility. "
+                "For XGB input stream corrupted, export portable_xgb on Kaggle "
+                "using notebooks/12_Export_Portable_XGB.ipynb, then extract "
+                "into output/baseline/run/portable_xgb. Check README. "
                 "Do not retrain or modify original model."
             ) from exc
 
@@ -812,6 +861,7 @@ def load_system(gold_dir, pilot_dir):
             "holdout_2024_evaluated": False,
             "inference_methods": INFERENCE_METHODS,
             "compatibility_adapter_used": True,
+            "xgb_load_format": "ubjson" if portable_used else "original_pickle",
         }
 
         require(all_pass, "Stage B replay failed")

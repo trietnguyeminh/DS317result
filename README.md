@@ -64,3 +64,23 @@ Hồ sơ 18 đặc trưng -> bộ tiền xử lý đã học trên train -> mô 
 ```
 
 Sau khi chạy thành công, mở app, thử hồ sơ hợp lệ và sai, cả bốn ví dụ, kiểm tra báo cáo và giao diện. Không đánh dấu nghiệm thu thủ công nếu chưa thực hiện.
+
+## Windows: sửa lỗi XGBoost `input stream corrupted`
+
+Nếu `verify_app.py` đã qua SHA-256 và LR nhưng không nạp được XGB trên Windows, không cần tải lại hai dataset hay đổi phiên bản Python. XGBoost pickle lưu ảnh chụp trạng thái nội bộ, có thể không tương thích Linux/Windows dù cùng phiên bản. Dùng định dạng mô hình chính thức UBJSON.
+
+1. Trên Kaggle import [NB12](notebooks/12_Export_Portable_XGB.ipynb), gắn đúng ds0011 và stagebb, CPU, Run All.
+2. NB12 kiểm chứng lại NB11, sau đó xuất UBJSON + preprocessor gốc và kiểm tra 512/512 dự đoán XGB. Chỉ tải `portable_xgb.zip` nếu hiện `PORTABLE XGB EXPORT PASS: 512 / 512`.
+3. Giải nén ZIP vào `output/baseline/run/` để có `output/baseline/run/portable_xgb/` chứa ba tệp: `stage_b_xgb.ubj`, `stage_b_xgb_preprocessor.pkl`, `portable_manifest.json`. Giữ nguyên 9 tệp gốc.
+4. Trên Git Bash (đang trong DS317result, môi trường .venv-demo đã cài):
+
+```bash
+git pull --ff-only
+source .venv-demo/Scripts/activate
+python verify_app.py
+python -m streamlit run app.py --server.address 127.0.0.1
+```
+
+Kết quả yêu cầu: XGB LOAD FORMAT: UBJSON (portable), 1.024/1.024 mẫu khớp, 7/7 kiểm tra đầu vào và 8 lượt đối chiếu ví dụ đạt. Báo cáo ghi `xgb_load_format: ubjson`. Không nới sai số 1e-8. Nếu lỗi, gửi log mới.
+
+**An toàn:** Chỉ dùng gói tự xuất từ NB12 với dữ liệu/mô hình của nhóm. SHA-256 trong manifest mới kiểm tra toàn vẹn khi truyền tệp, không xác thực gói từ người lạ. Không tải gói UBJSON/preprocessor lên repo public. Mã nguồn chuyển định dạng chưa được chạy thực tế trong lần cập nhật này; cần nghiệm thu NB12 và Windows.
