@@ -84,3 +84,20 @@ python -m streamlit run app.py --server.address 127.0.0.1
 Kết quả yêu cầu: XGB LOAD FORMAT: UBJSON (portable), 1.024/1.024 mẫu khớp, 7/7 kiểm tra đầu vào và 8 lượt đối chiếu ví dụ đạt. Báo cáo ghi `xgb_load_format: ubjson`. Không nới sai số 1e-8. Nếu lỗi, gửi log mới.
 
 **An toàn:** Chỉ dùng gói tự xuất từ NB12 với dữ liệu/mô hình của nhóm. SHA-256 trong manifest mới kiểm tra toàn vẹn khi truyền tệp, không xác thực gói từ người lạ. Không tải gói UBJSON/preprocessor lên repo public. Mã nguồn chuyển định dạng chưa được chạy thực tế trong lần cập nhật này; cần nghiệm thu NB12 và Windows.
+
+## NB13 — Chẩn đoán Stage B (không huấn luyện lại)
+
+TC02 do người kiểm thử báo cáo: FICO 550, chín trường phân loại thiếu, LR 97.215608%, XGB 0.635729%. Chênh lệch là phát hiện cần điều tra, không chứng minh lỗi thuật toán hay chọn mô hình tốt hơn.
+
+1. Git Bash: `git pull --ff-only`, kích hoạt môi trường cũ, `python -m py_compile app.py stage_b.py diagnostics.py verify_diagnostics.py`.
+2. Chạy `python verify_diagnostics.py`. Kiểm chứng lõi 1024/1024 vẫn bắt buộc; giải thích phải tái tạo được điểm mô hình; TC01–TC13 kiểm tra chức năng, không phải độ đúng xác suất. Báo cáo cục bộ trong output/diagnostics.
+3. Import [NB13](notebooks/13_Stage_B_Diagnostics.ipynb) lên Kaggle, gắn ds0011 và stagebb, CPU, Run All. NB13 đọc đúng train_refit 2012–2016 (2.688.363) và development_test 2019 (933.708, 24.100 sự kiện), kiểm tra số lượng và nhãn/cohort; nếu vai trò không khớp thì dừng. Không mở 2024. Thống kê thiếu (NULL/chuỗi rỗng, không đồng nhất với mã sentinel), phân vị FICO, phân bố, tỷ lệ sự kiện và độ tin cậy theo điểm đã lưu. Không fit bộ hiệu chuẩn.
+4. Tải stage_b_diagnostics.json về output/diagnostics/stage_b_diagnostics.json. Chạy `python -m streamlit run app.py --server.address 127.0.0.1` và mở tab Phân tích mô hình.
+
+### Kiến thức và giới hạn
+
+- Tiền xử lý: đọc thống kê và giá trị sau biến đổi của bộ điền thiếu đã học, không fit lại, không tự điền mã giả. 9 trường thiếu là tình huống thí nghiệm; không mặc định coi người vay đầy đủ hồ sơ.
+- Hồi quy logistic: đóng góp hệ số × giá trị đã biến đổi, cộng hệ số chặn và áp sigmoid; kiểm tra tái tạo điểm. XGBoost: native TreeSHAP, kiểm tra tổng đóng góp và margin; phần mở rộng giải thích mô hình, không gọi là nội dung đã xác minh trong bài giảng.
+- Phân tích độ nhạy: thay đổi một đặc trưng trên hồ sơ cố định; LTV có thể kéo CLTV lên để hợp lệ. Không suy diễn nhân quả. Cảnh báo bất đồng 20 điểm phần trăm là lựa chọn hiển thị minh họa, không phải ngưỡng cấp tín dụng.
+- Hiệu chuẩn: biểu đồ độ tin cậy, Brier, log loss, ECE theo nhóm phân vị. Chỉ phân tích dự đoán đã lưu trên 2019; không tối ưu trên tập đánh giá. Nếu cần hiệu chuẩn lại, đề xuất quy trình riêng với tập hiệu chuẩn trước 2019 không trùng huấn luyện/đánh giá, nhóm duyệt trước; giữ nguyên holdout 2024.
+- Tài liệu môn học ZIP chưa đọc được trong phiên làm việc, chưa xác nhận nội dung theo từng bài. Các chức năng mới chưa chạy đầu cuối với dữ liệu thật; cần NB13 và kiểm thử Windows. Không đưa đầu ra hồ sơ, model, dữ liệu riêng hoặc báo cáo cục bộ lên repo nếu chưa rà soát.

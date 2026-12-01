@@ -990,4 +990,14 @@ def load_system(gold_dir, pilot_dir, portable_dir=None):
     report["input_validation_tests"] = tests
     report["example_replays"] = len(examples) * len(MODELS)
     report["application_startup_pass"] = True
-    return {"predict": predict_custom, "allowed": allowed_categories, "examples": examples, "report": report}
+    # Diagnostics remain separate from the already accepted inference core.
+    from diagnostics import explain_profile, sweep, FICO_GRID, DTI_GRID, LTV_GRID
+    def diagnose(values=None, frame=None):
+        X = validate_input(values) if frame is None else frame[FEATURES].copy()
+        return explain_profile(bundles, predict_saved, X, NUMERIC, CATEGORICAL)
+    def sensitivity(feature, values=None, frame=None):
+        X = validate_input(values) if frame is None else frame[FEATURES].copy()
+        grid = {"credit_score":FICO_GRID,"dti":DTI_GRID,"ltv":LTV_GRID}[feature]
+        return sweep(X,predict_saved,feature,grid)
+    return {"predict": predict_custom, "allowed": allowed_categories, "examples": examples,
+            "report": report,"diagnose":diagnose,"sensitivity":sensitivity}
