@@ -1,0 +1,17 @@
+output/
+data/
+*.parquet
+*.pkl
+*.pickle
+*.joblib
+*.zip
+*.log
+*.duckdb
+*.csv
+.venv*/
+__pycache__/
+.ipynb_checkpoints/
+.env*
+.kaggle/
+kaggle.json
+.streamlit/secrets.toml
