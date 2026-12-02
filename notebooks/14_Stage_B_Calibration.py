@@ -1,4 +1,4 @@
-# DS317 NB14 V2 — complete standalone cell. Attach ds0011 and stagebb, CPU.
+# DS317 NB14 V3 — complete standalone cell. Attach ds0011 and stagebb, CPU.
 from pathlib import Path
 _nb14_out = Path("/kaggle/working/nb14_calibration")
 _nb14_out.mkdir(parents=True, exist_ok=True)
@@ -1286,50 +1286,111 @@ try:
             str(gold[filename])
         ).create_view(view)
 
+    # Gold label_window_end is YYYYMM, not necessarily close to the
+    # origination cohort (modified/converted loans may pay much later).
+    # Never impose a cohort-based upper bound on this field.
+    # Require a valid calendar month and then apply the original
+    # per-loan label-readiness rule. Quarantine unparseable values.
     con.execute(f"""
         CREATE TEMP TABLE candidate_raw AS
-        SELECT loan_id, cohort,
+        SELECT loan_id, cohort, split,
+               CAST(label_window_end AS VARCHAR) AS end_text,
                TRY_CAST(label_window_end AS BIGINT) AS end_ym
         FROM s
         WHERE cohort IN ({quarter_sql})
     """)
-    raw_n, raw_unique, invalid_end = con.execute("""
+    con.execute(f"""
+        CREATE TEMP TABLE candidate_audited AS
+        SELECT *,
+               CASE
+                 WHEN end_ym IS NULL
+                   OR NOT regexp_full_match(trim(end_text), '[0-9]{{6}}')
+                   OR end_ym // 100 NOT BETWEEN 1000 AND 9999
+                   OR end_ym % 100 NOT BETWEEN 1 AND 12
+                   THEN 'INVALID_DATE'
+                 WHEN (end_ym // 100) * 12 + (end_ym % 100)
+                       + {REPORTING_LAG_MONTHS} > {FIT_MONTH}
+                   THEN 'NOT_READY'
+                 ELSE 'READY'
+               END AS readiness_status
+        FROM candidate_raw
+    """)
+    raw_n, raw_unique, null_ids = con.execute("""
         SELECT count(*), count(DISTINCT loan_id),
-               count(*) FILTER (WHERE end_ym IS NULL OR
-                   end_ym % 100 NOT BETWEEN 1 AND 12 OR
-                   end_ym // 100 NOT BETWEEN 2017 AND 2019)
+               count(*) FILTER (WHERE loan_id IS NULL)
         FROM candidate_raw
     """).fetchone()
-    check(raw_n > 0 and raw_n == raw_unique and invalid_end == 0,
-          "Invalid 2017 candidate IDs or label_window_end")
-    con.execute(f"""
+
+    readiness = con.execute("""
+        SELECT cohort, count(*) AS candidate_n,
+               count(*) FILTER (WHERE readiness_status='READY') AS ready_n,
+               count(*) FILTER (WHERE readiness_status='NOT_READY') AS not_ready_n,
+               count(*) FILTER (WHERE readiness_status='INVALID_DATE') AS invalid_date_n,
+               min(end_ym) FILTER (WHERE readiness_status!='INVALID_DATE') AS min_end_ym,
+               max(end_ym) FILTER (WHERE readiness_status!='INVALID_DATE') AS max_end_ym
+        FROM candidate_audited
+        GROUP BY cohort ORDER BY cohort
+    """).fetchdf()
+    end_years = con.execute("""
+        SELECT cohort, end_ym // 100 AS label_end_year,
+               readiness_status, count(*) AS n
+        FROM candidate_audited
+        WHERE readiness_status != 'INVALID_DATE'
+        GROUP BY 1,2,3 ORDER BY 1,2,3
+    """).fetchdf()
+    split_counts = con.execute("""
+        SELECT cohort, split, readiness_status, count(*) AS n
+        FROM candidate_audited
+        GROUP BY 1,2,3 ORDER BY 1,2,3
+    """).fetchdf()
+    print("2017 candidates:", raw_n, "distinct IDs:", raw_unique,
+          "null IDs:", null_ids)
+    print("Readiness audit by cohort:")
+    display(readiness)
+    print("Label-end year distribution:")
+    display(end_years)
+    print("Original split and readiness:")
+    display(split_counts)
+
+    # Persist aggregate diagnostics even if a later gate fails.
+    readiness.to_csv(OUT / "nb14_label_readiness.csv", index=False)
+    end_years.to_csv(OUT / "nb14_label_end_years.csv", index=False)
+    split_counts.to_csv(OUT / "nb14_candidate_split_audit.csv", index=False)
+
+    check(raw_n > 0, "No 2017 candidate rows in Gold split")
+    check(null_ids == 0, f"Null candidate loan IDs: {null_ids}")
+    check(raw_n == raw_unique,
+          f"Duplicate candidate loan IDs: {raw_n-raw_unique}")
+    invalid_end = int(readiness["invalid_date_n"].sum())
+    not_ready_n = int(readiness["not_ready_n"].sum())
+    ready_n = int(readiness["ready_n"].sum())
+    check(raw_n == invalid_end + not_ready_n + ready_n,
+          "Readiness categories do not cover the full population")
+    print("Excluded malformed/unknown label dates:", invalid_end)
+    print("Excluded valid dates not ready by 2019-01:", not_ready_n)
+    print("Eligible by exact readiness:", ready_n)
+
+    con.execute("""
         CREATE TEMP TABLE candidate_ids AS
         SELECT loan_id, cohort, end_ym
-        FROM candidate_raw
-        WHERE (end_ym // 100) * 12 + (end_ym % 100)
-              + {REPORTING_LAG_MONTHS} <= {FIT_MONTH}
+        FROM candidate_audited
+        WHERE readiness_status='READY'
     """)
-    readiness = con.execute(f"""
-        SELECT cohort, count(*) AS candidate_n,
-               count(*) FILTER (WHERE (end_ym // 100) * 12 +
-                    (end_ym % 100) + {REPORTING_LAG_MONTHS}
-                     <= {FIT_MONTH}) AS ready_n
-        FROM candidate_raw GROUP BY cohort ORDER BY cohort
-    """).fetchdf()
-    print("Actual label readiness by cohort:")
-    display(readiness)
-
     n, distinct_n = con.execute("""
-        SELECT
-            count(*),
-            count(DISTINCT loan_id)
+        SELECT count(*), count(DISTINCT loan_id)
         FROM candidate_ids
     """).fetchone()
-
-    check(
-        n > 0 and n == distinct_n,
-        "Empty or duplicate calibration population"
-    )
+    check(n > 0, "No calibration rows with labels ready by 2019-01")
+    check(n == distinct_n == ready_n, "Ready population count mismatch")
+    # Gold single split and independent membership must agree that these
+    # are outside the original Pilot roles. Neither is used as a feature.
+    unexpected_split = con.execute("""
+        SELECT count(*) FROM candidate_audited
+        WHERE readiness_status='READY'
+          AND (split IS NULL OR CAST(split AS VARCHAR)!='embargoed')
+    """).fetchone()[0]
+    check(unexpected_split == 0,
+          f"Ready candidate rows not marked embargoed: {unexpected_split}")
 
     roles = con.execute("""
         SELECT
@@ -1913,7 +1974,12 @@ report = {
     "reporting_lag_months": REPORTING_LAG_MONTHS,
     "calibration_candidate_readiness": json.loads(readiness.to_json(orient="records")),
     "candidate_rows": int(raw_n),
-    "not_ready_excluded": int(raw_n - n),
+    "not_ready_excluded": not_ready_n,
+    "invalid_label_date_excluded": invalid_end,
+    "null_candidate_ids": int(null_ids),
+    "duplicate_candidate_ids": int(raw_n - raw_unique),
+    "candidate_split_audit": json.loads(split_counts.to_json(orient="records")),
+    "label_end_year_distribution": json.loads(end_years.to_json(orient="records")),
     "original_membership_overlap": int(overlap),
     "original_replay": original_replay,
     "calibration_samples": int(len(y_cal)),
@@ -1936,7 +2002,8 @@ report = {
     "research_status": "retrospective_exploratory",
     "protocol_approval_pending": True,
     "calibration_label_maturity_rule":
-        "month_index(label_window_end) + 3 <= month_index(2019-01); original Pilot configuration",
+        "Valid YYYYMM then month_index(label_window_end) + 3 <= month_index(2019-01); original Pilot configuration",
+    "invalid_date_policy": "Excluded and counted; never infer label availability from cohort.",
     "capture_definition": "capacity-pooled quarterly ceil(5%), score DESC, loan_id ASC; global and macro reported separately",
     "gold_hashes": GOLD_HASHES,
     "pilot_hashes": PILOT_HASHES,
