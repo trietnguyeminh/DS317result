@@ -153,3 +153,13 @@ python run_app_testcases.py
 python -m streamlit run app.py --server.address 127.0.0.1
 ```
 Lệnh run_app_testcases.py chỉ dùng nếu đã giải nén bộ 45 ca vào máy. Kiểm tra TC16 chuẩn, TC02/TC18 bị chặn trong chế độ thường nhưng tái tạo đúng ở chế độ thí nghiệm, thay đổi ngưỡng, xem ma trận, nhập CSV và tải kết quả. Không thay đổi mô hình, không truy cập tập 2024. Hiệu chuẩn lại chỉ xem xét với tập hiệu chuẩn thời gian độc lập được nhóm phê duyệt.
+
+## NB14 — Hiệu chuẩn xác suất (V3, chưa nghiệm thu)
+
+1. Import [NB14 V3](notebooks/14_Stage_B_Calibration.ipynb) vào Kaggle; gắn đúng hai dataset riêng tư `selaninguyen/ds0011` và `selaninguyen/stagebb`.
+2. Chọn CPU / Accelerator None, Run All. Notebook độc lập, đã tích hợp bước kiểm tra 9 SHA-256 và tái tạo 1.024 dự đoán. Không cần chạy các notebook trước.
+3. Kiểm tra thống kê `nb14_label_readiness.csv`, `nb14_label_end_years.csv`, `nb14_candidate_split_audit.csv`: ứng viên 2017Q1–Q3, nhãn khả dụng theo month_index(label_window_end)+3 <= month_index(2019-01); không trùng các vai trò Pilot gốc. Loại riêng ngày sai hoặc chưa khả dụng; không bỏ qua kiểm tra ID/membership.
+4. So sánh LR/XGB gốc, Platt Scaling, Isotonic Regression trên 933.708 khoản đánh giá 2019. Tải `/kaggle/working/nb14_results.zip` nếu có `NB14 CALIBRATION TECHNICAL PASS`. Nếu lỗi, gửi notebook/log cùng ba bảng thống kê (nếu đã xuất).
+5. Đối chiếu AP, ROC-AUC, Capture@5%, Brier, Log Loss, ECE, biểu đồ độ tin cậy và điểm trung bình. PASS kỹ thuật không đồng nghĩa cải thiện chỉ số. Không tự đưa bộ hiệu chuẩn vào app trước khi phân tích và thống nhất với nhóm.
+
+Phạm vi: nghiên cứu hồi cứu Pilot Stage B, không huấn luyện lại mô hình gốc, không đánh giá 2024. Năm 2019 đã được phân tích trong NB13, năm 2017 đã dùng riêng trong M2; không gọi đây là kiểm định cuối cùng trên dữ liệu chưa quan sát. V3 chưa được chạy có bằng chứng trên dữ liệu thật; hai bản trước dừng ở khởi tạo hoặc kiểm tra readiness.
