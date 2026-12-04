@@ -171,7 +171,14 @@ with t3:
     st.dataframe(metrics, hide_index=True)
     st.bar_chart(metrics.set_index("Mô hình")["Capture@5% (%)"])
     st.caption("Kết quả lịch sử từ báo cáo Pilot, không phải tính lại AP/AUC trong ứng dụng.")
-    st.markdown("AP đánh giá khả năng ưu tiên các khoản có sự kiện; ROC-AUC đánh giá khả năng phân biệt; Capture@5% đo tỷ lệ sự kiện bắt được trong 5% hồ sơ đứng đầu theo quý.")
+    st.markdown("AP đánh giá xếp hạng khi sự kiện hiếm; ROC-AUC đo khả năng phân biệt; Capture@5% đo tỷ lệ sự kiện bắt được với ngân sách 5% hồ sơ theo quý.")
+    with st.expander("Hướng dẫn đọc chỉ số — công thức và thang đo"):
+        guide=ROOT/"docs/METRICS_VI.md"
+        if guide.is_file():
+            st.markdown(guide.read_text(encoding="utf-8"))
+        else:
+            st.info("Xem docs/METRICS_VI.md trong repository.")
+
     st.divider()
     st.subheader("Đánh giá theo ngưỡng — dữ liệu năm 2019")
     st.caption("Nhãn dự đoán = 1 nếu điểm ≥ ngưỡng. Dùng toàn bộ dự đoán đã lưu; không chọn ngưỡng tối ưu trên tập đánh giá.")

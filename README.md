@@ -2,6 +2,13 @@
 
 Ứng dụng nghiên cứu dự đoán điểm rủi ro quá hạn nghiêm trọng/REO trong 12 tháng đầu của khoản vay mua nhà. Tái sử dụng đúng hai mô hình Pilot (LR, XGBoost), mã lượt chạy 20261115_112427. Huấn luyện 2012–2016 (2.688.363 khoản); đánh giá 2019 (933.708 khoản); 18 đặc trưng. Không huấn luyện lại, không mở holdout 2024. Không sử dụng cho quyết định cấp tín dụng thực tế.
 
+## Hướng dẫn đọc kết quả và phương pháp
+
+- [Từ điển chỉ số đánh giá — công thức, thang đo, ví dụ và cách đọc kết quả](docs/METRICS_VI.md)
+- [Tiền xử lý, cửa sổ thời gian và đề xuất tăng tốc cuML](docs/PREPROCESSING_AND_GPU_VI.md)
+
+Hai tài liệu phân biệt rõ Pilot Stage B và M1/M2, các số lượng, tỷ lệ, xác suất, đơn vị phần trăm và chỉ số nghiệp vụ. Không xem PASS kỹ thuật là độ chính xác dự báo.
+
 ## Chuẩn bị dữ liệu (không commit)
 
 Tải và giải nén [Gold ds0011](https://www.kaggle.com/datasets/selaninguyen/ds0011) vào `output/research/`, [Stage B stagebb](https://www.kaggle.com/datasets/selaninguyen/stagebb) vào `output/baseline/run/`. Cần quyền truy cập Kaggle; dùng nút Download, không lưu trang HTML. Giữ dữ liệu và mô hình riêng tư theo quy định của nhóm và giấy phép Freddie Mac.
@@ -40,7 +47,7 @@ Mở http://127.0.0.1:8501. CPU đủ, không cần GPU. Nếu pip báo thiếu 
 ## Kiểm chứng và trình diễn
 
 - Khởi động: xác nhận 9 SHA-256, đúng manifest, bộ tiền xử lý, tập đánh giá và 512 dự đoán mỗi mô hình với sai số <= 1e-8. Không mở app nếu kiểm chứng thất bại.
-- Dự đoán hồ sơ: nhập đủ 18 trường (cho phép thiếu từng trường), từ chối dữ liệu không hợp lệ, xem hai điểm mô hình.
+- Dự đoán hồ sơ: chế độ thông thường yêu cầu đầy đủ 18 trường và qua kiểm soát NB13; chế độ thí nghiệm mới cho phép hồ sơ thiếu hợp lệ. Từ chối dữ liệu sai kiểu/miền.
 - Ví dụ thực tế: thấp/giữa/cao theo thứ hạng LR trong mẫu, thêm một trường hợp có nhãn dương. So dự đoán mới với kết quả gốc. Chỉ trình diễn cục bộ với người có quyền truy cập.
 - Hiệu quả: AP, ROC-AUC, Capture@5% từ báo cáo Pilot; không phải tỷ lệ khớp dự đoán.
 - Nghiệm thu: xuất báo cáo tổng hợp mới khi khởi động đạt. Không lưu hồ sơ nhập tay.
