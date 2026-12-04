@@ -2,6 +2,30 @@
 
 Ứng dụng nghiên cứu dự đoán điểm rủi ro quá hạn nghiêm trọng/REO trong 12 tháng đầu của khoản vay mua nhà. Tái sử dụng đúng hai mô hình Pilot (LR, XGBoost), mã lượt chạy 20261115_112427. Huấn luyện 2012–2016 (2.688.363 khoản); đánh giá 2019 (933.708 khoản); 18 đặc trưng. Không huấn luyện lại, không mở holdout 2024. Không sử dụng cho quyết định cấp tín dụng thực tế.
 
+## Chạy nhanh (Windows / Git Bash)
+
+Đã cài môi trường và tải dữ liệu từ trước:
+
+```bash
+cd ~/DS317result
+git pull --ff-only
+bash run_app.sh
+```
+
+Mở http://127.0.0.1:8501. Dừng ứng dụng bằng Ctrl+C.
+
+Tập lệnh dùng trực tiếp Python 3.13 trong `.venv-demo`, không cần activate, không dùng Python 3.14 của hệ thống, không tự cài lại thư viện.
+
+**Chỉ khi chưa có môi trường hoặc thiếu thư viện**, cài Python 3.13 64-bit rồi chạy:
+
+```bash
+py -3.13 -m venv .venv-demo
+.venv-demo/Scripts/python.exe -m pip install -r requirements-demo.txt
+bash run_app.sh
+```
+
+Nếu đã có môi trường nhưng thiếu Streamlit, chỉ cần chạy lệnh pip ở trên bằng Python trong môi trường đó; không cần tạo lại venv. Dữ liệu, mô hình và báo cáo NB13 phải được chuẩn bị theo hướng dẫn bên dưới.
+
 ## Hướng dẫn đọc kết quả và phương pháp
 
 - [Từ điển chỉ số đánh giá — công thức, thang đo, ví dụ và cách đọc kết quả](docs/METRICS_VI.md)
