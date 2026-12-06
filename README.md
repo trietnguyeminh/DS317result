@@ -163,3 +163,7 @@ Lệnh run_app_testcases.py chỉ dùng nếu đã giải nén bộ 45 ca vào m
 5. Đối chiếu AP, ROC-AUC, Capture@5%, Brier, Log Loss, ECE, biểu đồ độ tin cậy và điểm trung bình. PASS kỹ thuật không đồng nghĩa cải thiện chỉ số. Không tự đưa bộ hiệu chuẩn vào app trước khi phân tích và thống nhất với nhóm.
 
 Phạm vi: nghiên cứu hồi cứu Pilot Stage B, không huấn luyện lại mô hình gốc, không đánh giá 2024. Năm 2019 đã được phân tích trong NB13, năm 2017 đã dùng riêng trong M2; không gọi đây là kiểm định cuối cùng trên dữ liệu chưa quan sát. V3 chưa được chạy có bằng chứng trên dữ liệu thật; hai bản trước dừng ở khởi tạo hoặc kiểm tra readiness.
+
+## NB16 — Phân tích độ nhạy Full History
+
+[Xem hướng dẫn chạy thí nghiệm loại năm 2007–2008](docs/NB16_CRISIS_SENSITIVITY.md). Thực nghiệm riêng, không sửa 48 kết quả M1/M2 và không đánh giá 2024.
