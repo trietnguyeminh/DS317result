@@ -1,0 +1,7 @@
+# NB17 — Random Forest Colab CPU
+
+Open notebooks/17_RF_Colab.ipynb in Colab. CPU; high RAM if available. Mount Drive; input MyDrive/Colab Notebooks/archive (1).zip. Nested directories supported, each of four DS0011 parquet basenames must occur exactly once. Extract locally; verify SHA-256; pin packages to Kaggle versions. The CPU-only XGBoost package is imported by frozen runner but not used for training.
+
+Same NB17 scope: 2018 evaluation, all five nominal windows end 2015, exclude origination cohorts 2007–2008. 18 features, original frozen preprocessing, RF parameters: 150 trees, max_depth=16, min_samples_leaf=5, n_jobs=2, random_state=42, class_weight=None. No sampling. Check accepted eval digest and exact populations against prior NB17 XGB/LR. Unique summary ZIP in MyDrive/Colab Notebooks/DS317_NB17_RF_results/ after each window; optional private prediction Parquet (default true) stored separately, contains loan identifiers and labels, keep private. Local model files not persisted by default. If interrupted, set WINDOWS_TO_RUN to only missing windows and rerun. No 2024.
+
+Driver hash changes for Colab adaptation; original frozen base and M2 hashes unchanged. Original merge script requires identical driver SHA and therefore must not be used unchanged across platforms. Send RF summary ZIP(s) for cross-platform provenance verification before merging. Colab runtime may differ; disclose differences. Not executed on Colab at authoring.
