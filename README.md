@@ -167,3 +167,7 @@ Phạm vi: nghiên cứu hồi cứu Pilot Stage B, không huấn luyện lại 
 ## NB16 — Phân tích độ nhạy Full History
 
 [Xem hướng dẫn chạy thí nghiệm loại năm 2007–2008](docs/NB16_CRISIS_SENSITIVITY.md). Thực nghiệm riêng, không sửa 48 kết quả M1/M2 và không đánh giá 2024.
+
+## NB17 — Thiết kế mới: cố định test 2018
+
+[Notebook và hướng dẫn 15 thực nghiệm](docs/NB17_FIXED_2018.md). Năm cửa sổ 1/3/5/10/full, bỏ cohort 2007–2008. Không thay thế kết quả gốc khi chưa nghiệm thu.
