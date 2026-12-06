@@ -1,0 +1,10 @@
+# NB18 — Restore 2007–2008
+
+Test 2018 fixed: 822,454 loans, 1,799 positives, 41,125 selected quarterly. Compare NB17 excluded 2007–2008 against NB18 keeping 2007–2008, same 18 inputs, fit cutoff Jan 2018, Y−3, train-only encoding, no resampling/class weight changes. Only 10y and expanding are affected. Expected restored 978,047 loans / 13,283 positives in each. New 10y train 4,513,665 / 18,574 positives; expanding 8,383,619 / 34,027. Runtime verifies original and reconstructed NB17 counts, exact Gold and evaluation fingerprints, quarterly selection budget and original runner hashes, independently recalculates metrics. Six rows from accepted NB17 table embedded. Positive delta means KEEP minus DROP; lower is better for Brier/log loss.
+
+## Execution
+- Kaggle notebook `notebooks/18_Restore_2007_2008_Kaggle.ipynb`: attach private selaninguyen/ds0011, GPU T4 for XGBoost, CPU for LR. Default xgb, both windows. Run LR separately with MODEL="lr". Can run RF on CPU if desired.
+- Colab notebook `notebooks/18_Restore_2007_2008_Colab.ipynb`: defaults RF (CPU high RAM recommended); same Drive ZIP path as NB17. Both windows default; if interrupted, select only missing window. LR can also run in Colab. GPU not needed.
+- Exact accepted dependency versions required. New driver differs by design; base and M2 frozen. No actual Kaggle/Colab training performed when creating notebooks.
+- Summary ZIP after each window: Kaggle /kaggle/working/nb18_results; Colab MyDrive/Colab Notebooks/DS317_NB18_results. Aggregate CSV includes both NB17 and NB18 metrics, deltas and plots. Private Parquet prediction files saved separately by default, not part of shareable summary ZIP. Keep private.
+- Send summary ZIPs from three runs; optional private predictions for metric verification. Six completed NB18 rows needed, without duplicates. Keep 2024 untouched. NB17 results are retrospective; 2018 is a development benchmark, not an independent final holdout. Changes in sample volume/class prevalence and economic regime are inseparable in this comparison. No causal conclusion; small differences require paired uncertainty analysis.
