@@ -174,4 +174,4 @@ Phạm vi: nghiên cứu hồi cứu Pilot Stage B, không huấn luyện lại 
 
 ## Tiến độ nghiên cứu NB17–NB20 (07/12/2026)
 
-**99 cấu hình đã thực thi:** M1/M2 48, NB17 15/15, NB18 6/6, NB19 30/30. NB20 chưa chạy; tập cuối 2024 chưa đánh giá theo manifest. [Báo cáo tiến độ và bảng số liệu đã nghiệm thu](docs/RESEARCH_PROGRESS_2026-12-07.md). Kết quả mới là benchmark hồi cứu 2018; PASS có giới hạn, chưa phê duyệt mô hình cuối.
+**99 cấu hình đã thực thi:** M1/M2 48, NB17 15/15, NB18 6/6, NB19 30/30. NB20 đã xây dựng 3 notebook, 0/12 cấu hình chạy thật; [thiết kế NB20](docs/NB20_IMBALANCE.md). Tập cuối 2024 chưa đánh giá theo manifest. [Báo cáo tiến độ và bảng số liệu đã nghiệm thu](docs/RESEARCH_PROGRESS_2026-12-07.md). Kết quả mới là benchmark hồi cứu 2018; PASS có giới hạn, chưa phê duyệt mô hình cuối.
