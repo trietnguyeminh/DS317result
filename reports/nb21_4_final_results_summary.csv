@@ -1,0 +1,5 @@
+case_id,chosen_trial,train_n,roc_auc,average_precision,quarterly_total_tp,brier_display_6dp,log_loss_display_6dp,overrides_json
+rf_10f_under,trial_06,111111,0.817945821615551,0.0125965218463997,615,0.006331,0.052461,"{""max_depth"":16,""min_samples_leaf"":15,""n_estimators"":250}"
+xgb_10f_under,trial_02,111111,0.8208700283399015,0.012813037583004,604,0.008452,0.055386,"{""learning_rate"":0.03,""max_depth"":4,""n_estimators"":500}"
+xgb_18f_unweighted,trial_02,4513665,0.8196792154820651,0.0122286379373074,615,0.002179,0.014038,"{""learning_rate"":0.04,""max_depth"":5,""min_child_weight"":5,""n_estimators"":350}"
+xgb_18f_sqrt,trial_02,4513665,0.82014608451988,0.0122556369109456,613,0.004594,0.033294,"{""learning_rate"":0.04,""max_depth"":5,""min_child_weight"":5,""n_estimators"":350}"
