@@ -1,0 +1,14 @@
+# NB23 — Điều chỉnh điền thiếu và kiểm định (14/12/2026)
+
+## Thay đổi tiền xử lý
+NB17–NB22 dùng median cho biến số, UNKNOWN cho phân loại. Không đổi nhãn phương pháp hồi tố. Nhánh NB23 dùng mean trên giá trị số quan sát được và mode trên giá trị phân loại quan sát được, chỉ fit từ toàn bộ training trước lấy mẫu âm. Nếu mode đồng hạng, chọn theo thứ tự từ điển; cột thiếu hoàn toàn fallback 0/UNKNOWN và ghi riêng. LR chuẩn hóa sau điền thiếu; RF/XGB không chuẩn hóa. One-hot, CSR, đặc trưng, thời gian, điều kiện giữ/bỏ 2007–08, chính sách lấy mẫu/trọng số và tham số cũ được cố định. Không ghi đè Gold, không mở 2024.
+
+Đã tạo 3 notebook độc lập NB23_Mean_Mode_XGBoost_Kaggle.ipynb (5 mô hình), NB23_Mean_Mode_Random_Forest_Kaggle.ipynb (1), NB23_Mean_Mode_Logistic_Regression_Kaggle.ipynb (1, NB19 1y 5f). Tổng 7 fit, 21 phép đánh giá raw/Platt/isotonic. Dùng nguồn đã khóa và adapter mean/mode riêng, kiểm thử cục bộ trên dữ liệu giả lập; chưa chạy Gold/GPU. Không coi đây là tái chạy toàn bộ 48 M1/M2 hay NB17–NB22. Tham số và danh sách đặc trưng cũ được giữ để cô lập thay đổi điền thiếu; nếu chốt Mean/Mode cho toàn bộ nghiên cứu, cần tái chạy các bảng chính được sử dụng và xem xét lại tuning. Notebook hiện bàn giao ngoài repo.
+
+## Kiểm định sơ bộ thực tế
+Đã kiểm tra SHA tệp dự đoán theo done marker, ID/cohort/nhãn khớp giữa ba dự đoán NB20 gốc, 822454 khoản, 1799 dương, 41125 hồ sơ chọn theo top 5% từng quý. So sánh McNemar chính xác trên 1799 sự kiện, điều kiện các danh sách chọn đã cố định. Bootstrap 10000 lần trên các cờ chọn của sự kiện, phân tầng theo quý; không xếp hạng lại toàn bộ tập trong bootstrap sơ bộ. Holm cho 3 cặp. Kết quả xem reports/nb20_paired_capture_test.csv. Không cặp nào có p điều chỉnh <0.05. Không đồng nghĩa chứng minh tương đương; lựa chọn ứng viên sau quan sát 2018, kết quả thăm dò. Không suy diễn sang mô hình mới Mean/Mode.
+
+Đã tạo notebook NB23_Paired_Statistical_Test_Kaggle.ipynb: kiểm tra mã băm tệp dự đoán và khóa hiệu chuẩn, so sánh ghép cặp trên cùng ID, bootstrap phân tầng quý/nhãn 1000 lượt, tính lại top 5% từng quý và AUC/AP/Brier/Log Loss; khoảng tin cậy và p bootstrap xấp xỉ có Holm theo chỉ số. Capture là chính, chỉ số còn lại thăm dò. Đã đối chiếu hàm tính chỉ số có trọng số với sklearn trên dữ liệu giả lập; chưa chạy notebook kiểm định đầy đủ trên Mean/Mode. Không đo bất định huấn luyện lại hay chế độ kinh tế tương lai.
+
+## Đồng bộ Power BI
+Chốt Gold hash, phạm vi Purchase, định nghĩa D90/REO 12 tháng, quý phát sinh, số loan duy nhất, mẫu số tỷ lệ, loại trừ 2007–08 chỉ trong nhánh train, năm 2018 822454/1799, 2024 chưa đánh giá, tỷ lệ thiếu trước/sau, phương pháp điền thiếu theo tầng dữ liệu, phiên bản bảng metric, phân biệt số mẫu nguồn/fit, top 5% theo quý, dữ liệu tổng hợp không có loan_id. Không dùng số liệu Median/UNKNOWN như kết quả Mean/Mode. Không chỉnh Power BI hoặc repo nhóm khi chưa thống nhất.

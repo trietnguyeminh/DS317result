@@ -1,0 +1,4 @@
+model_a,model_b,tp_a,tp_b,a_only,b_only,capture_difference_pp,ci95_low_pp,ci95_high_pp,p_exact,p_holm
+XGB18_weight_sqrt,XGB10_under,618,607,73,62,0.611451,-0.667037,1.834352,0.389503,1.0
+XGB18_weight_sqrt,RF10_under,618,611,96,89,0.389105,-1.111729,1.834352,0.659237,1.0
+XGB10_under,RF10_under,607,611,75,79,-0.222346,-1.556420,1.113118,0.809073,1.0

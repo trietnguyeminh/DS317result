@@ -179,3 +179,7 @@ Phạm vi: nghiên cứu hồi cứu Pilot Stage B, không huấn luyện lại 
 ## Tiến độ mới nhất NB20–NB22 (13/12/2026)
 
 NB20 12/12 (PASS có giới hạn); NB21 26+4/30 lượt (PASS notebook); NB22 6 refit, 18/18 đánh giá (PASS notebook). [Tiến độ và số liệu NB20–NB22](docs/RESEARCH_PROGRESS_2026-12-13.md) · [Phân tích hiệu chuẩn NB22](docs/NB22_CALIBRATION_RESULTS.md). Chưa kiểm toán tệp dự đoán NB21/NB22; không đánh giá 2024 theo hồ sơ chạy. NB23 kiểm định ghép cặp là bước tiếp theo. Không công bố dữ liệu từng khoản vay.
+
+## NB23 — Mean/Mode và kiểm định (14/12/2026)
+
+[Thiết kế và tiến độ NB23](docs/NB23_MEAN_MODE_AND_INFERENCE.md). Đã chuẩn bị 3 notebook Mean/Mode, 7 fit / 21 đánh giá chưa chạy; không thay thế hồi tố NB17–NB22. [Kiểm định ghép cặp sơ bộ NB20](reports/nb20_paired_capture_test.csv): 3 cặp, không có khác biệt có ý nghĩa sau Holm; kiểm định đầy đủ trên Mean/Mode còn chờ đầu ra. Holdout 2024 chưa mở.
