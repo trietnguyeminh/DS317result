@@ -183,3 +183,7 @@ NB20 12/12 (PASS có giới hạn); NB21 26+4/30 lượt (PASS notebook); NB22 6
 ## NB23 — Mean/Mode và kiểm định (14/12/2026)
 
 [Thiết kế và tiến độ NB23](docs/NB23_MEAN_MODE_AND_INFERENCE.md). Đã chuẩn bị 3 notebook Mean/Mode, 7 fit / 21 đánh giá chưa chạy; không thay thế hồi tố NB17–NB22. [Kiểm định ghép cặp sơ bộ NB20](reports/nb20_paired_capture_test.csv): 3 cặp, không có khác biệt có ý nghĩa sau Holm; kiểm định đầy đủ trên Mean/Mode còn chờ đầu ra. Holdout 2024 chưa mở.
+
+## 14/12/2026 — Đối chứng Mean/Mode và kiểm định sơ bộ
+
+NB22B đã chuẩn bị notebook, chưa chạy Gold; NB23 đã thực hiện 3 kiểm định ghép cặp thăm dò trên dự đoán NB19/NB20, bootstrap đầy đủ chưa chạy. [Thiết kế và kết quả sơ bộ](docs/NB22B_IMPUTATION_AND_NB23.md). Giữ nguyên benchmark Median/UNKNOWN trước đó; 2024 chưa đánh giá.
